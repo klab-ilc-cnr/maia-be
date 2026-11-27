@@ -1,5 +1,7 @@
 package it.cnr.ilc.maia.dto.texto;
 
+import it.cnr.ilc.maia.exception.ExpectedRequestException;
+import it.cnr.ilc.maia.exception.ExpectedRequestException.Reason;
 import java.util.List;
 import lombok.Getter;
 
@@ -29,7 +31,7 @@ public class TextoFeatureValuesRequest {
         } else if ("lemma".equals(maiaRequest.getFilters().getSearchMode())) {
             builder.append("lemma ").append(operand).append(" '").append(value).append("'");
         } else {
-            throw new RuntimeException("searchMode unknown");
+            throw new ExpectedRequestException(Reason.SEARCH_MODE_UNKNOWN);
         }
         query = builder.toString();
         this.feature = feature;

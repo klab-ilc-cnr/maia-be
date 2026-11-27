@@ -1,5 +1,7 @@
 package it.cnr.ilc.maia.dto.texto;
 
+import it.cnr.ilc.maia.exception.ExpectedRequestException;
+import it.cnr.ilc.maia.exception.ExpectedRequestException.Reason;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -41,7 +43,7 @@ public class TextoKwicRequest {
         } else if ("lemma".equals(maiaRequest.getFilters().getSearchMode())) {
             builder.append("lemma ").append(operand).append(" '").append(value).append("'");
         } else {
-            throw new RuntimeException("searchMode unknown");
+            throw new ExpectedRequestException(Reason.SEARCH_MODE_UNKNOWN);
         }
         if (maiaRequest.getFilters().getPos() != null && !maiaRequest.getFilters().getPos().isEmpty()) {
             builder.append("and pos in ")
@@ -73,7 +75,7 @@ public class TextoKwicRequest {
         } else if ("lemma".equals(maiaRequest.getFilters().getSearchMode())) {
             builder.append("lemma ").append(operand).append(" '").append(value).append("'");
         } else {
-            throw new RuntimeException("searchMode unknown");
+            throw new ExpectedRequestException(Reason.SEARCH_MODE_UNKNOWN);
         }
         reload = maiaRequest.getReload();
         width = maiaRequest.getFilters().getContextLength();
@@ -90,7 +92,7 @@ public class TextoKwicRequest {
         }
         if (maiaRequest.getFilters().getCooccurValue() != null) {
             if (maiaRequest.getFilters().getCooccurMode() == null) {
-                throw new RuntimeException("co-occurrence mode missing");
+                throw new ExpectedRequestException(Reason.COOCCURRENCE_MODE_MISSING);
             }
             builder = new StringBuilder();
             value = maiaRequest.getFilters().getCooccurValue();
@@ -105,7 +107,7 @@ public class TextoKwicRequest {
             } else if ("lemma".equals(maiaRequest.getFilters().getCooccurMode())) {
                 builder.append("lemma ").append(operand).append(" '").append(value).append("'");
             } else {
-                throw new RuntimeException("searchMode unknown");
+                throw new ExpectedRequestException(Reason.COOCCURRENCE_MODE_UNKNOWN);
             }
             query2 = builder.toString();
         } else {
