@@ -48,6 +48,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
+import it.cnr.ilc.maia.logging.AuditedRestTemplate;
+import it.cnr.ilc.maia.logging.AuditedRestTemplate.Upstream;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.DefaultUriBuilderFactory;
 
@@ -76,7 +78,7 @@ public class TextoController extends ExternController {
             }}, null);
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
             HttpsURLConnection.setDefaultHostnameVerifier((String hostname, SSLSession session) -> true);
-            lexoRestTemplate = new RestTemplate();
+            lexoRestTemplate = new AuditedRestTemplate(Upstream.LEXO);
             String baseUrl = LexoController.class.getAnnotation(RequestMapping.class).value()[0].substring(1);
             baseUrl = environment.getProperty(baseUrl + ".url");
             if (baseUrl.endsWith("/")) {

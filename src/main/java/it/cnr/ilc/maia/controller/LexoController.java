@@ -46,6 +46,10 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
+import it.cnr.ilc.maia.exception.ExpectedRequestException;
+import it.cnr.ilc.maia.exception.ExpectedRequestException.Reason;
+import it.cnr.ilc.maia.logging.AuditedRestTemplate;
+import it.cnr.ilc.maia.logging.AuditedRestTemplate.Upstream;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.DefaultUriBuilderFactory;
 
@@ -74,7 +78,7 @@ public class LexoController extends ExternController {
             }}, null);
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
             HttpsURLConnection.setDefaultHostnameVerifier((String hostname, SSLSession session) -> true);
-            textoRestTemplate = new RestTemplate();
+            textoRestTemplate = new AuditedRestTemplate(Upstream.TEXTO);
             String baseUrl = TextoController.class.getAnnotation(RequestMapping.class).value()[0].substring(1);
             baseUrl = environment.getProperty(baseUrl + ".url");
             if (baseUrl.endsWith("/")) {
@@ -583,32 +587,27 @@ public class LexoController extends ExternController {
 
     @GetMapping("delete/form")
     public String deleteForm(@RequestParam(required = true) String id) throws Exception {
-        if (textoExistsAnnotationFeatire(id).isEmpty()) {
-            return lexoDelete(id, "form");
-        } else {
-            throw new Exception("Deletion not allowed: entity is referenced by existing annotations.");
-        }
+        return deleteIfUnreferenced(id, "form");
     }
 
     @GetMapping("delete/lexicalSense")
     public String deleteLexicalSense(@RequestParam(required = true) String id) throws Exception {
-        if (textoExistsAnnotationFeatire(id).isEmpty()) {
-            return lexoDelete(id, "lexicalSense");
-        } else {
-            throw new Exception("Deletion not allowed: entity is referenced by existing annotations.");
-        }
+        return deleteIfUnreferenced(id, "lexicalSense");
     }
 
     @GetMapping("delete/lexicalEntry")
     public String deleteLexicalEntry(@RequestParam(required = true) String id) throws Exception {
-        if (textoExistsAnnotationFeatire(id).isEmpty()) {
-            return lexoDelete(id, "lexicalEntry");
-        } else {
-            throw new Exception("Deletion not allowed: entity is referenced by existing annotations.");
-        }
+        return deleteIfUnreferenced(id, "lexicalEntry");
     }
 
-    private List<Map<String, Object>> textoExistsAnnotationFeatire(String value) throws Exception {
+    private String deleteIfUnreferenced(String id, String topic) throws Exception {
+        if (!textoFindAnnotationFeatures(id).isEmpty()) {
+            throw new ExpectedRequestException(Reason.LEXO_DELETE_REFERENCED);
+        }
+        return lexoDelete(id, topic);
+    }
+
+    private List<Map<String, Object>> textoFindAnnotationFeatures(String value) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.put("Authorization", Arrays.asList(httpServletRequest.getHeader("Authorization")));
         HttpEntity<Void> entity = new HttpEntity<>(headers);

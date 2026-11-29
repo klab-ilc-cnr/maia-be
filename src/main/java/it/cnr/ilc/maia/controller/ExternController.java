@@ -20,6 +20,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
+import it.cnr.ilc.maia.logging.AuditedRestTemplate;
+import it.cnr.ilc.maia.logging.AuditedRestTemplate.Upstream;
+import java.util.Locale;
 import org.springframework.web.util.DefaultUriBuilderFactory;
 
 abstract class ExternController {
@@ -51,9 +54,9 @@ abstract class ExternController {
             }}, null);
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
             HttpsURLConnection.setDefaultHostnameVerifier((String hostname, SSLSession session) -> true);
-            restTemplate = new RestTemplate();
-            String baseUrl = getClass().getAnnotation(RequestMapping.class).value()[0].substring(1);
-            baseUrl = environment.getProperty(baseUrl + ".url");
+            String service = getClass().getAnnotation(RequestMapping.class).value()[0].substring(1);
+            restTemplate = new AuditedRestTemplate(Upstream.valueOf(service.toUpperCase(Locale.ROOT)));
+            String baseUrl = environment.getProperty(service + ".url");
             if (baseUrl.endsWith("/")) {
                 baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
             }
