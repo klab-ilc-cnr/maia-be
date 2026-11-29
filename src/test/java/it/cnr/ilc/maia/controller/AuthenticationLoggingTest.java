@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import java.util.Optional;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -44,6 +46,7 @@ class AuthenticationLoggingTest {
     void logsSuccessfulLoginAndPreservesPlainTextToken(CapturedOutput output) throws Exception {
         UserDto user = new UserDto();
         user.setId(42L);
+        user.setUsername("verified.login");
         when(users.getUserByUsernameAndPassword("test-account@example.invalid", "test-password-secret")).thenReturn(user);
         when(tokens.createJwt(user)).thenReturn("test-issued-token");
 
@@ -52,8 +55,21 @@ class AuthenticationLoggingTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
                 .andExpect(content().string("test-issued-token"));
 
-        assertThat(output.getAll()).contains("event=login_succeeded request_id=", "client_ip=127.0.0.1 user_id=42")
+        assertThat(output.getAll()).contains("event=login_succeeded request_id=", "client_ip=127.0.0.1 user_id=42 username=verified.login")
                 .doesNotContain("test-account@example.invalid", "test-password-secret", "test-issued-token");
+    }
+
+    @Test
+    void omitsUnsafeStoredUsernameFromAuditWithoutChangingLogin(CapturedOutput output) throws Exception {
+        UserDto user = new UserDto();
+        user.setId(42L);
+        user.setUsername("unexpected\nforged-log-line");
+        when(users.getUserByUsernameAndPassword("test-account@example.invalid", "test-password-secret")).thenReturn(user);
+        when(tokens.createJwt(user)).thenReturn("test-issued-token");
+
+        mvc.perform(post(AUTH + "authenticate").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+                .andExpect(status().isOk());
+        assertThat(output.getAll()).contains("user_id=42 username=-").doesNotContain("forged-log-line");
     }
 
     @Test
@@ -68,8 +84,26 @@ class AuthenticationLoggingTest {
                 .results().map(result -> result.group(1)).toList();
         assertThat(references).hasSize(2);
         assertThat(references.get(0)).isEqualTo(references.get(1));
-        assertThat(output.getAll()).contains("event=login_rejected request_id=", "client_ip=127.0.0.1")
+        assertThat(output.getAll()).contains("event=login_rejected request_id=", "client_ip=127.0.0.1 username=-")
                 .doesNotContain("203.0.113.77", "test-account@example.invalid", "test-password-secret");
+    }
+
+    @Test
+    void logsStoredUsernameOnRejectedLoginWithoutEchoingTheSubmittedName(CapturedOutput output) throws Exception {
+        when(users.findStoredUsername("test-account@example.invalid")).thenReturn(Optional.of("Verified.Account"));
+        mvc.perform(post(AUTH + "authenticate").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+                .andExpect(status().isUnauthorized()).andExpect(content().string("authentication failed"));
+        assertThat(output.getAll()).contains("username=Verified.Account username_ref=")
+                .doesNotContain("test-account@example.invalid", "test-password-secret");
+    }
+
+    @Test
+    void auditLookupFailureDoesNotChangeTheRejectedLoginResponse(CapturedOutput output) throws Exception {
+        when(users.findStoredUsername("test-account@example.invalid"))
+                .thenThrow(new DataAccessResourceFailureException("test-private-db-error"));
+        mvc.perform(post(AUTH + "authenticate").contentType(MediaType.APPLICATION_JSON).content(LOGIN))
+                .andExpect(status().isUnauthorized()).andExpect(content().string("authentication failed"));
+        assertThat(output.getAll()).contains("username=- username_ref=").doesNotContain("test-private-db-error");
     }
 
     @Test
