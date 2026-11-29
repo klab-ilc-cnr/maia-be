@@ -1,6 +1,7 @@
 package it.cnr.ilc.maia.config;
 
 import it.cnr.ilc.maia.SecurityInterceptor;
+import it.cnr.ilc.maia.service.ActivityService;
 import it.cnr.ilc.maia.service.AuthenticationService;
 import it.cnr.ilc.maia.utils.SecurityAuditorAware;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ public class ApplicationConfig {
     private AuthenticationService authenticationService;
 
     @Bean
-    public WebMvcConfigurer corsConfigurer() {
+    public WebMvcConfigurer corsConfigurer(ActivityService activity) {
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
@@ -31,7 +32,7 @@ public class ApplicationConfig {
 
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
-                registry.addInterceptor(new SecurityInterceptor(authenticationService))
+                registry.addInterceptor(new SecurityInterceptor(authenticationService, activity))
                         .addPathPatterns("/api/**")
                         .excludePathPatterns("/api/authentication/**")
                         .addPathPatterns("/texto/**");

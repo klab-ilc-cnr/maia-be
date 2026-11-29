@@ -1,6 +1,7 @@
 package it.cnr.ilc.maia;
 
 import it.cnr.ilc.maia.dto.UserDto;
+import it.cnr.ilc.maia.service.ActivityService;
 import it.cnr.ilc.maia.service.AuthenticationService;
 import it.cnr.ilc.maia.service.AuthenticationService.AuthenticationException;
 import it.cnr.ilc.maia.utils.LoggedUserHolder;
@@ -20,8 +21,16 @@ import org.springframework.web.servlet.ModelAndView;
 @RequiredArgsConstructor
 public class SecurityInterceptor implements HandlerInterceptor {
 
+    private static final String AUTHENTICATED_USER = SecurityInterceptor.class.getName() + ".user";
+
     @NonNull
     private final AuthenticationService authenticationService;
+    @NonNull
+    private final ActivityService activity;
+
+    public static UserDto authenticatedUser(HttpServletRequest request) {
+        return (UserDto) request.getAttribute(AUTHENTICATED_USER);
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws AuthenticationException {
@@ -36,6 +45,12 @@ public class SecurityInterceptor implements HandlerInterceptor {
             jwtToken = jwtToken.substring(7);
             UserDto userDto = authenticationService.validate(jwtToken);
             LoggedUserHolder.setUser(userDto);
+            if (userDto != null) {
+                request.setAttribute(AUTHENTICATED_USER, userDto);
+                if (!ActivityService.STATUS_PATH.equals(request.getServletPath())) {
+                    activity.recordAuthenticatedActivity(userDto.getId(), userDto.getUsername());
+                }
+            }
         }
         return true;
     }

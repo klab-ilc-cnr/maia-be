@@ -176,6 +176,11 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<String> findStoredUsername(String username) {
+        return userRepository.findStoredUsername(username);
+    }
+
+    @Transactional(readOnly = true)
     public UserDto getUserByUsernameAndPassword(@NotBlank String username, String password) {
         Optional<User> user = userRepository.findByUsernameAndPassword(username, password);
         if (user.isEmpty()) {
